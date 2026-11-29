@@ -39,15 +39,15 @@ def history():
     return data
 
 
-def test_defaults_to_last_complete_month():
+def test_defaults_to_current_month():
     result = build_overview(history(), DEFAULT_CATEGORIES, today=date(2026, 11, 4))
-    assert result["month"] == "2026-10"
-    assert result["is_partial"] is False
+    assert result["month"] == "2026-11"
+    assert result["is_partial"] is True
     assert result["months"] == ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
 
 
 def test_figures_count_each_kind_once():
-    figures = build_overview(history(), DEFAULT_CATEGORIES, today=date(2026, 11, 4))["figures"]
+    figures = build_overview(history(), DEFAULT_CATEGORIES, month="2026-10", today=date(2026, 11, 4))["figures"]
     assert figures["fixed"] == 10000
     assert figures["adjustable"] == 2800  # groceries net of the refund; no eating out this month
     assert figures["uncategorized"] == 300
@@ -60,7 +60,7 @@ def test_figures_count_each_kind_once():
 
 
 def test_headline_and_changes_compare_with_usual():
-    result = build_overview(history(), DEFAULT_CATEGORIES, today=date(2026, 11, 4))
+    result = build_overview(history(), DEFAULT_CATEGORIES, month="2026-10", today=date(2026, 11, 4))
     assert result["headline"] == "You spent 6% less than in a median month, mostly on eating out"
     first = result["changes"][0]
     assert (first["category"], first["amount"], first["usual"], first["delta"]) == ("eating_out", 0, 1000, -1000)
@@ -68,7 +68,7 @@ def test_headline_and_changes_compare_with_usual():
 
 
 def test_series_ends_at_selected_month_and_starts_at_first_data():
-    series = build_overview(history(), DEFAULT_CATEGORIES, today=date(2026, 11, 4))["series"]
+    series = build_overview(history(), DEFAULT_CATEGORIES, month="2026-10", today=date(2026, 11, 4))["series"]
     assert [s["month"] for s in series] == ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10"]
     assert series[-1] | {"fixed": 10000.0, "adjustable": 2800.0, "uncategorized": 300.0} == series[-1]
 
@@ -111,7 +111,7 @@ def test_headline_names_uncategorized_or_nothing_when_no_category_explains_it():
 
 
 def test_scoreboard_lists_spending_categories_with_history():
-    board = build_overview(history(), DEFAULT_CATEGORIES, today=date(2026, 11, 4))["scoreboard"]
+    board = build_overview(history(), DEFAULT_CATEGORIES, month="2026-10", today=date(2026, 11, 4))["scoreboard"]
     assert [r["category"] for r in board] == ["housing", "groceries", "uncategorized", "eating_out"]
     housing, groceries, uncategorized, eating_out = board
     assert housing["fixed"] is True and housing["delta"] == 0
@@ -133,7 +133,7 @@ def test_scoreboard_without_enough_history_has_no_median():
 
 
 def test_spending_is_grouped_for_the_charts():
-    result = build_overview(history(), DEFAULT_CATEGORIES, today=date(2026, 11, 4))
+    result = build_overview(history(), DEFAULT_CATEGORIES, month="2026-10", today=date(2026, 11, 4))
     assert [g["id"] for g in result["groups"]] == ["fixed", "groceries", "health", "dining", "travel", "other"]
     september, october = result["series"][-2:]
     assert september["groups"] == {"fixed": 10000, "groceries": 3000, "health": 0, "dining": 1000, "travel": 0, "other": 0}
