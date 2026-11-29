@@ -52,9 +52,9 @@ def build_overview(
         return {"month": None, "months": [], "is_partial": False, "headline": "No transactions yet", "series": []}
 
     if month not in totals:
-        # Default to the last complete month; a month in progress always looks cheap.
+        # Default to the current month if it has data, otherwise the last complete month.
         complete = [m for m in data_months if m < current]
-        month = complete[-1] if complete else data_months[-1]
+        month = current if current in totals else (complete[-1] if complete else data_months[-1])
 
     first = data_months[0]
     previous = [m for m in _months_before(month, HISTORY_MONTHS) if m >= first]
