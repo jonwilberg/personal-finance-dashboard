@@ -1,12 +1,12 @@
 # Hosting
 
-The app runs on a small Hetzner Cloud server in the EU. Only two Google accounts can open it.
+The app runs on a small Ubuntu server. Only two Google accounts can open it.
 
 ```
 browser ──https──▶ Cloudflare (Access: Google login, two allowed emails)
                         │  tunnel (the server connects out; no open ports)
                         ▼
-              Hetzner server: Docker
+              server: Docker
                 ├─ tunnel   cloudflared
                 └─ app      FastAPI + built frontend, plain HTTP on :8765
                              └─ deploy/data/finance.db
@@ -34,7 +34,7 @@ GitHub: pull request ─▶ CI checks ─▶ merge ─▶ CI on main ─▶ imag
   healthy within two minutes it puts the previous image and the snapshot back. GitHub has no access to the server and
   holds no secrets: the server pulls.
 - **Backups.** Every night the database is snapshotted, checked and compressed, then uploaded to a private Cloudflare
-  R2 bucket. That's a different company from Hetzner. The daily copies are kept 35 days and the 1st of each month for
+  R2 bucket, so they survive losing the server. The daily copies are kept 35 days and the 1st of each month for
   about 13 months. The backups aren't encrypted, so keep the bucket private (no public access or custom domain on it)
   and protect the Cloudflare account with two-step verification. That account guards the live app too.
 
@@ -91,21 +91,12 @@ app locally. Bank connections belong to the application, not to its address, so 
 the server. A restricted application can only read the accounts linked to it in the control panel, so link any new
 bank or account there before connecting it in the app.
 
-### 3. Hetzner server
+### 3. Server
 
-1. In [Hetzner Cloud](https://console.hetzner.cloud/), create a project.
-2. Add your **SSH public key**. Password logins get switched off.
-3. Create a **firewall** with one inbound rule: TCP 22 from your home IP (or from anywhere, if your IP changes;
-   SSH accepts keys only).
-4. Create a **server**:
-   - Location: Helsinki
-   - Image: Ubuntu 24.04
-   - Type: the smallest shared x86, currently **CX23** (2 vCPU, 4 GB). Hetzner raised prices in 2026, and its
-     cheapest "cost-optimized" plans can't always be ordered. If CX23 isn't available, take the smallest regular
-     shared plan (CPX); the app needs very little.
-   - Your SSH key and the firewall attached
-   - *Backups* ticked (about €1 a month)
-5. Log in, make your own user and fetch the code:
+1. Any always-on **x86-64 machine with Ubuntu 24.04** will do (the image is built for amd64 only); the app needs
+   very little. It only has to reach the internet: nothing connects to it from outside except your SSH.
+2. Make sure you can log in over SSH with your **SSH key**. Password logins get switched off.
+3. Log in, make your own user and fetch the code:
 
    ```bash
    ssh root@<server-ip>
@@ -129,7 +120,7 @@ bank or account there before connecting it in the app.
 
    Log out and back in afterwards, so you can use Docker without `sudo`.
 
-6. Fill in the settings (`nano` or similar):
+4. Fill in the settings (`nano` or similar):
    - `deploy/app.env`:
      - the Enable Banking app ID (the production application's)
      - the public callback URL
@@ -137,7 +128,7 @@ bank or account there before connecting it in the app.
    - `deploy/.env`: the tunnel token
    - `deploy/backup.env`: the R2 bucket, endpoint and token, and optionally the
      [healthchecks.io](https://healthchecks.io) ping URLs
-7. Copy the production application's Enable Banking key from your PC (the file `ENABLE_BANKING_KEY_PATH` points to
+5. Copy the production application's Enable Banking key from your PC (the file `ENABLE_BANKING_KEY_PATH` points to
    in `backend/.env.production`) and lock it down:
 
    ```bash
