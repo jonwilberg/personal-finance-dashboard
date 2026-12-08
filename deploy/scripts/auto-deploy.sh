@@ -10,8 +10,11 @@
 #   5. If the app isn't healthy within two minutes: puts the snapshot and the previous image back.
 #
 # When there's nothing new, it checks that the app is healthy and the tunnel running instead, so every run says
-# whether things are fine. Pings HEALTHCHECK_DEPLOY_URL from deploy/backup.env after every run when set: a failed
-# deploy, an unhealthy app, a stopped tunnel, or no ping at all (timer or server down) can then send an email.
+# whether things are fine. Pings HEALTHCHECK_DEPLOY_URL from deploy/backup.env after every run when set: success
+# after a good run; after a failed one, only a log entry with the error, which doesn't change the check's state. A
+# blip (GitHub or the registry briefly failing, a dropped connection) then fixes itself on the next run without an
+# email, while a failed deploy, an unhealthy app, a stopped tunnel, or no run at all (timer or server down) still
+# sends one once no success has come for the check's period plus grace time (about 6 minutes).
 # Everything runs inside main(), so bash has read the whole script before step 1 may change it.
 set -euo pipefail
 
@@ -30,6 +33,12 @@ main() {
 
   # shellcheck disable=SC1091
   [[ -f "$deploy_dir/backup.env" ]] && source "$deploy_dir/backup.env"
+  # Keep a copy of what the run prints to stderr, to send along with a failed run's log entry. Globals, since the
+  # EXIT trap can run after main() has returned.
+  errors="$(mktemp)"
+  exec 3>&2
+  exec 2> >(tee "$errors" >&3)
+  tee_pid=$!
   # Called plainly (not as `deploy || ...`, which would switch off set -e inside it): any failed step stops the run,
   # and the ping reports how it ended.
   trap 'ping_healthcheck $?' EXIT
@@ -37,9 +46,20 @@ main() {
 }
 
 ping_healthcheck() {
+  local status=$1
+  # Hand stderr back and let tee finish, so the copy is complete.
+  exec 2>&3
+  wait "$tee_pid" 2>/dev/null || true
   if [[ -n "${HEALTHCHECK_DEPLOY_URL:-}" ]]; then
-    curl -fsS -m 10 --retry 2 "$HEALTHCHECK_DEPLOY_URL/$1" >/dev/null || true
+    if [[ "$status" == 0 ]]; then
+      curl -fsS -m 10 --retry 2 "$HEALTHCHECK_DEPLOY_URL/0" >/dev/null || true
+    else
+      { echo "Exit status $status"; tail -c 10000 "$errors"; } |
+        curl -fsS -m 10 --retry 2 -H 'Content-Type: text/plain' --data-binary @- "$HEALTHCHECK_DEPLOY_URL/log" \
+          >/dev/null || true
+    fi
   fi
+  rm -f "$errors"
 }
 
 deploy() {
