@@ -182,12 +182,15 @@ The restore keeps the current database aside as `finance.db.before-restore-<time
 
   | Check | Period | Grace | Setting | Emails you when |
   |---|---|---|---|---|
-  | Deploys and app | 1 minute | 5 minutes | `HEALTHCHECK_DEPLOY_URL` | a deploy fails or rolls back, the app is unhealthy, the tunnel stops, or the server or its timer is down |
+  | Deploys and app | 1 minute | 5 minutes | `HEALTHCHECK_DEPLOY_URL` | for about 6 minutes, deploys have kept failing or rolling back, the app has been unhealthy, the tunnel stopped, or the server or its timer has been down |
   | Backup | 1 day | 2 hours | `HEALTHCHECK_BACKUP_URL` | last night's backup failed or didn't run |
   | Refresh | 1 day | 2 hours | `HEALTHCHECK_REFRESH_URL` | the morning refresh failed (often an expired bank consent) or didn't run |
 
-  The scripts add the run's exit status to the URL (`…/0` for success), which healthchecks.io understands. The server
-  only calls out; nothing reaches in.
+  The refresh and backup scripts add the run's exit status to the URL (`…/0` for success), which healthchecks.io
+  understands. The deploy check runs every minute, so it reports only success; a failed run sends a `…/log` entry with
+  its error instead, which shows in the check's history without changing its state. A blip, such as GitHub or the
+  registry briefly failing, then clears on the next run without an email, and a lasting problem still sends one once
+  the grace time runs out. The server only calls out; nothing reaches in.
 
 ## Day to day
 
